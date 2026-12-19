@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>memento mori</title>
+<meta name="claude:search" content="A black-and-pink animated ASCII rose drawn in 3D with glitch effects. It blooms, turns to dust and blows away, then loops. Looks like a generative art piece or a screensaver.">
+<meta name="description" content="An ASCII glitch rose that blooms and turns to dust.">
+<meta name="theme-color" content="#000000">
+<meta property="og:title" content="memento mori">
+<meta property="og:description" content="An ASCII glitch rose that blooms and turns to dust.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%27.9em%27 font-size=%2790%27%3E🌹%3C/text%3E%3C/svg%3E">
+<style>
+/* the piece is black-on-pink by design, same in every theme */
+:root{--bg:#000;--ink:#ffd9e6;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#000;--ink:#ffd9e6}}
+:root[data-theme="dark"]{--bg:#000;--ink:#ffd9e6}
+html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;overscroll-behavior:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent;height:100%;background:var(--bg);color:var(--ink);overflow:hidden;font-family:ui-monospace,Menlo,Consolas,monospace}
+.glow{position:fixed;inset:0;background:radial-gradient(60% 45% at 50% 50%,rgba(255,50,110,.13),transparent 70%);animation:pu 6s ease-in-out infinite}
+@keyframes pu{50%{opacity:.45}}
+
+
+canvas{position:fixed;inset:0;width:100%;height:100%;filter:drop-shadow(0 0 6px rgba(255,150,195,.45))}
+canvas.g{filter:drop-shadow(0 0 6px rgba(255,150,195,.45)) drop-shadow(-4px 0 0 rgba(255,0,70,.7)) drop-shadow(4px 0 0 rgba(0,230,255,.55))}
+.scan{position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.3) 0 1px,transparent 1px 3px)}
+.cap,.h{position:fixed;left:0;right:0;text-align:center;pointer-events:none}
+.cap{bottom:calc(14px + env(safe-area-inset-bottom,0px));font-size:11px;letter-spacing:.35em;opacity:.35}
+.h{bottom:calc(36px + env(safe-area-inset-bottom,0px));font-size:12px;letter-spacing:.2em;opacity:.7}
+</style>
+</head>
+<body>
+<div class="glow"></div>
+<canvas id="c" role="img" aria-label="A 3D ASCII rose blooms and turns to dust and blows away"></canvas>
+
+<div class="scan"></div>
+<div class="cap">@3rbvwy</div>
+<script>
+const L1="MEMENTO MORI",L2="that\u2019s a fact";
+const TXT="let it bloom ",SYM="01#@%&$*+=<>/\\",N=84,NS=48,NB=5,SG=9,TG=7;
+const tI=6,tD=12.6,LOOP=17,IX0=N/2-6,IY0=N/2-2;     /* shot, dust, line 1, line 2 (seconds) */
+const PL=[[5,1.15,1.55,.28],[5,.98,1.2,.23],[4,.81,.85,.18],[3,.64,.55,.13],[3,.47,.3,.08]];
+const RM=matchMedia("(prefers-reduced-motion:reduce)").matches;
+const sm=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)};
+const lerp=(a,b,t)=>a+(b-a)*t,cl=(x,a,b)=>Math.min(b,Math.max(a,x));
+let sd=7;const rnd=()=>{sd=sd+0x6D2B79F5|0;let z=Math.imul(sd^sd>>>15,1|sd);z=z+Math.imul(z^z>>>7,61|z)^z;return((z^z>>>14)>>>0)/4294967296};
+const R=(a,b)=>a+Math.random()*(b-a);
+const PINK=[[0,[34,4,22]],[.3,[140,22,82]],[.62,[238,92,148]],[.85,[255,170,205]],[1,[255,236,244]]];
+const GOLD=[[0,[90,40,0]],[.5,[255,150,20]],[1,[255,235,150]]];
+const RED=[[0,[45,0,2]],[.4,[160,0,12]],[.75,[230,12,28]],[1,[255,110,100]]];
+const col=(st,x)=>{for(let i=1;i<st.length;i++)if(x<=st[i][0]){const a=st[i-1],b=st[i],f=(x-a[0])/(b[0]-a[0]);return a[1].map((v,j)=>v+(b[1][j]-v)*f)}return st[st.length-1][1]};
+const RAMPS=[];
+for(let k=0;k<NB;k++){const row=[];for(let s=0;s<NS;s++){const x=s/(NS-1),p=col(PINK,x),g=col(GOLD,x),m=k/(NB-1);row.push("rgb("+[0,1,2].map(j=>Math.round(p[j]+(g[j]-p[j])*m)).join()+")")}RAMPS.push(row)}
+RAMPS.push(Array.from({length:NS},(_,s)=>"rgb("+col(RED,s/(NS-1)).map(Math.round).join()+")"));  /* index NB = blood */
+const U=[],V=[],GX=[],GY=[],H1=[];
+for(let y=0;y<N;y++)for(let x=0;x<N;x++){const u=(x+.5-N/2)/(N/2),v=(y+.5-N/2)/(N/2);if(Math.hypot(u,v)<1.02){U.push(u);V.push(v);GX.push(x);GY.push(y);H1.push(rnd())}}
+const M=U.length;
+/* ---- the two lines, one line each, sampled at half-cell resolution ---- */
+const GW=N*2;let lf=0;
+function build(L,cap){const o=document.createElement("canvas");o.width=o.height=GW;const g=o.getContext("2d"),F=z=>"900 "+z+"px Arial Black,Impact,Arial,sans-serif";
+  g.font=F(40);lf=Math.min(cap,40*GW*.86/g.measureText(L).width);g.font=F(lf);g.fillStyle="#fff";g.textAlign="center";g.textBaseline="middle";g.fillText(L,GW/2,GW*.48);
+  const d=g.getImageData(0,0,GW,GW).data,T=[];
+  for(let y=0;y<GW;y++)for(let x=0;x<GW;x++)if(d[(y*GW+x)*4+3]>128)T.push([(x+.5-N)/N,(y+.5-N)/N]);
+  for(let i=T.length-1;i>0;i--){const j=rnd()*(i+1)|0;[T[i],T[j]]=[T[j],T[i]]}return T}
+const T1=build(L1,1e9),T2=T1;
+const ASG=new Uint8Array(M),VA=new Uint8Array(M),VB=new Uint8Array(M),AX=new Float32Array(M),AY=new Float32Array(M),BX=new Float32Array(M),BY=new Float32Array(M);let asg=0;
+function assign(){asg=1;let i=0;for(let k=0;k<M;k++){if(dep[GY[k]*N+GX[k]]<-1e8)continue;const a=T1[i%T1.length],b=T2[i%T2.length];ASG[k]=1;AX[k]=a[0];AY[k]=a[1];BX[k]=b[0];BY[k]=b[1];VA[k]=i<T1.length?1:0;VB[k]=i<T2.length?1:0;i++}}
+/* ---- tiny software 3D rasteriser: petals + torn pieces -> shade / depth / blood buffers ---- */
+const buf=new Float32Array(N*N),dep=new Float32Array(N*N),bf=new Float32Array(N*N);
+const PX=new Float32Array(SG*TG),PY=new Float32Array(SG*TG),PZ=new Float32Array(SG*TG),HV=new Uint8Array(SG*TG);
+const SX=new Float32Array(16),SY=new Float32Array(16),SZ=new Float32Array(16),SH=new Float32Array(16),SB=new Float32Array(16);
+const sx=new Float32Array(SG*TG),sy=new Float32Array(SG*TG),sz=new Float32Array(SG*TG),sh=new Float32Array(SG*TG),sb=new Float32Array(SG*TG);
+let KK=1,Q=-1,hasW=0,Wc=[0,0,0],Wm=[0,0,0],Dm=[1,0,0],IX=IX0,IY=IY0,RC=[1,0,1,0];
+const D=(()=>{const v=[.96,-.1,-.3],l=Math.hypot(...v);return v.map(x=>x/l)})();      /* bullet: left -> right, slightly into the screen */
+const kf=q=>q>0?.55*Math.exp(-3*q)*Math.sin(9*q):0;                               /* slow knock-back swing */
+const inv=(x,y,z)=>{const z1=-y*RC[1]+z*RC[0];return[x*RC[2]-z1*RC[3],y*RC[0]+z*RC[1],x*RC[3]+z1*RC[2]]};   /* camera space -> rose space */
+function tri(A,B,Cc,X,Y,Z,H,E){
+  const x0=X[A],y0=Y[A],x1=X[B],y1=Y[B],x2=X[Cc],y2=Y[Cc],den=(y1-y2)*(x0-x2)+(x2-x1)*(y0-y2);
+  if(Math.abs(den)<1e-6)return;
+  const ax=Math.max(0,Math.floor(Math.min(x0,x1,x2))),bx=Math.min(N-1,Math.ceil(Math.max(x0,x1,x2))),ay=Math.max(0,Math.floor(Math.min(y0,y1,y2))),by=Math.min(N-1,Math.ceil(Math.max(y0,y1,y2)));
+  for(let py=ay;py<=by;py++)for(let px=ax;px<=bx;px++){
+    const x=px+.5,y=py+.5,l0=((y1-y2)*(x-x2)+(x2-x1)*(y-y2))/den,l1=((y2-y0)*(x-x2)+(x0-x2)*(y-y2))/den,l2=1-l0-l1;
+    if(l0<-.02||l1<-.02||l2<-.02)continue;
+    const z=l0*Z[A]+l1*Z[B]+l2*Z[Cc],id=py*N+px;
+    if(z>dep[id]){dep[id]=z;buf[id]=l0*H[A]+l1*H[B]+l2*H[Cc];bf[id]=l0*E[A]+l1*E[B]+l2*E[Cc]}
+  }
+}
+function raster(b,sc,tilt,yaw){
+  buf.fill(0);dep.fill(-1e9);bf.fill(0);
+  if(sc<.3){const rd=Math.max(1.3,sc*16);for(let y=0;y<N;y++)for(let x=0;x<N;x++){const dx=x+.5-N/2,dy=y+.5-N/2;if(dx*dx+dy*dy<rd*rd){dep[y*N+x]=0;buf[y*N+x]=.95}}return}
+  const K=KK=N/2*.55*sc,ce=Math.cos(tilt),se=Math.sin(tilt),cy=Math.cos(yaw),sn=Math.sin(yaw),LX=-.436,LY=.726,LZ=.532,kn=kf(Q),shot=hasW&&Q>=0;
+  RC=[ce,se,cy,sn];
+  for(let j=0;j<PL.length;j++){
+    const n=PL[j][0],len=PL[j][1],ao=PL[j][2],r0=PL[j][3],o=sm(0,1,b*1.3-j*.12),al=lerp(.12+.04*j,ao,o),ka=lerp(-.6,.9,o)+1e-4;
+    for(let p=0;p<n;p++){
+      const ph0=p/n*6.2832+j*.9,span=6.2832/n*1.35;
+      for(let a=0;a<SG;a++){
+        const s=a/(SG-1),wf=Math.pow(Math.sin(Math.PI*(.12+.8*s)),.6);
+        for(let c=0;c<TG;c++){
+          const tt=c/(TG-1)*2-1,e=s*(1-.3*tt*tt),th=al+ka*e,ph=ph0+tt*wf*span/2;
+          const rho=r0+len*(Math.cos(al)-Math.cos(th))/ka+.05*tt*tt*s,y=len*(Math.sin(th)-Math.sin(al))/ka+.02*j+.12*tt*tt*s*(.3+o)-.1,i=a*TG+c;
+          PX[i]=rho*Math.cos(ph);PZ[i]=rho*Math.sin(ph);PY[i]=y;
+        }
+      }
+      for(let a=0;a<SG;a++){
+        const s=a/(SG-1),a0=Math.max(0,a-1),a1=Math.min(SG-1,a+1);
+        for(let c=0;c<TG;c++){
+          const c0=Math.max(0,c-1),c1=Math.min(TG-1,c+1),i=a*TG+c,p1=a1*TG+c,p0=a0*TG+c,q1=a*TG+c1,q0=a*TG+c0;
+          const dx1=PX[p1]-PX[p0],dy1=PY[p1]-PY[p0],dz1=PZ[p1]-PZ[p0],dx2=PX[q1]-PX[q0],dy2=PY[q1]-PY[q0],dz2=PZ[q1]-PZ[q0];
+          let nx=dy1*dz2-dz1*dy2,ny=dz1*dx2-dx1*dz2,nz=dx1*dy2-dy1*dx2;const nl=Math.hypot(nx,ny,nz)||1;nx/=nl;ny/=nl;nz/=nl;
+          const x1=PX[i]*cy+PZ[i]*sn,z1=-PX[i]*sn+PZ[i]*cy,y2=PY[i]*ce-z1*se,z2=PY[i]*se+z1*ce;
+          let mx=nx*cy+nz*sn,mz=-nx*sn+nz*cy,my=ny*ce-mz*se;mz=ny*se+mz*ce;
+          if(mz<0){mx=-mx;my=-my;mz=-mz}
+          const diff=Math.max(0,mx*LX+my*LY+mz*LZ),rim=Math.pow(1-mz,2),aoF=lerp(.12,1,sm(0,.75,s))*(1-.05*j);
+          let shd=aoF*(.22+.55*diff)+.3*rim*(.4+.6*s)+(j<2?.2*s*s*s:0),hv=0,bld=0;
+          if(shot){          /* everything is measured in rose space, so holes and blood ride along as the rose keeps turning */
+            const rx=PX[i]-Wm[0],ry=PY[i]-Wm[1],rz=PZ[i]-Wm[2],t_=rx*Dm[0]+ry*Dm[1]+rz*Dm[2],pp=rx*rx+ry*ry+rz*rz-t_*t_;
+            hv=pp<.0225?1:0;shd*=lerp(.45,1,sm(.0225,.07,pp));
+            const th_=(rx*Dm[0]+rz*Dm[2])/(Dm[0]*Dm[0]+Dm[2]*Dm[2]),hd=Math.hypot(rx-th_*Dm[0],rz-th_*Dm[2]),dyv=ry-th_*Dm[1];
+            const Rb=.22+Math.min(.34,.07*Q),run=Math.min(3,.65*Q),wv=.07+.07*(.5+.5*Math.sin(PY[i]*9+PZ[i]*5));
+            bld=Math.max(1-sm(Rb*.6,Rb,Math.sqrt(pp)),(Math.abs(th_)<1.4&&hd<wv&&dyv<.02&&dyv>-run)?1:0);   /* stain round every hole + rivulets running down */
+          }
+          HV[i]=hv;sb[i]=bld;sh[i]=shd;
+          const f=1/(1-z2*.1);sx[i]=N/2+(x1+kn*(.25+(y2+1.2)*.35))*f*K;sy[i]=N/2-y2*f*K;sz[i]=z2;     /* the top swings further than the base */
+        }
+      }
+      for(let a=0;a<SG-1;a++)for(let c=0;c<TG-1;c++){const i=a*TG+c;if(!(HV[i]||HV[i+1]||HV[i+TG]))tri(i,i+1,i+TG,sx,sy,sz,sh,sb);if(!(HV[i+1]||HV[i+TG+1]||HV[i+TG]))tri(i+1,i+TG+1,i+TG,sx,sy,sz,sh,sb)}
+    }
+  }
+}
+/* ---- torn pieces: egg-shaped, slightly cupped petals. A few ride the bullet; the rest rock, glide and drift down ---- */
+const FR=[];
+function spawnFrags(){
+  const add=(kind,n,s0,s1,fn)=>{for(let i=0;i<n;i++)FR.push({kind,p:[Wc[0]+R(-.12,.12),Wc[1]+R(-.12,.12),Wc[2]+R(-.06,.06)],v:fn(),s:R(s0,s1),a:[R(0,6),R(0,6),R(0,6)],w:[R(-12,12),R(-12,12),R(-12,12)],
+    om:R(3,4.5),ph:R(0,6),A:R(.25,.5),sp:R(-1.1,1.1),bl:Math.random()<.55?1:0,t0:R(0,.3)})};
+  add(0,4,.24,.36,()=>[D[0]*R(5,8)+R(-.4,.4),D[1]*R(5,8)+R(-.4,.4),D[2]*R(5,8)]);                                 /* carried off by the bullet */
+  add(1,7,.26,.42,()=>[D[0]*R(.5,1.8)+R(-.7,.7),R(0,1.2),D[2]*R(.5,1.8)+R(-.7,.7)]);                              /* big petals */
+  add(2,8,.09,.16,()=>[D[0]*R(1,3)+R(-1.4,1.4),R(-.4,1.8),D[2]*R(1,3)+R(-1,1)])}                                  /* shreds */
+function frags(dt,age){for(const g of FR){
+  const rp=sm(0,.5,age);
+  if(g.kind===0){g.v[1]-=1.2*dt;for(let i=0;i<3;i++){g.v[i]*=1-.35*dt;g.a[i]+=g.w[i]*dt}}
+  else{const vd=g.kind===1?-.7:-1.1,wv=g.om*g.A*(g.kind===1?1:1.4),k=1-Math.exp(-1.8*dt),ph=g.om*age+g.ph;
+    g.v[0]+=(wv*Math.cos(ph)*rp-g.v[0])*k;g.v[1]+=(vd*rp-g.v[1])*k;g.v[2]+=(.3*wv*Math.sin(ph)*rp-g.v[2])*k;
+    g.a[0]=.9*Math.sin(ph+1.2)*rp+g.w[0]*.02*(1-rp);g.a[1]=g.sp*age;g.a[2]=.7*Math.cos(ph)*rp+g.w[2]*.02*(1-rp)}   /* rocking tilt follows the sway */
+  for(let i=0;i<3;i++)g.p[i]+=g.v[i]*dt;
+  if(g.p[1]<-4.5)continue;
+  const cz=Math.cos(g.a[2]),sz_=Math.sin(g.a[2]),cx_=Math.cos(g.a[0]),sx_=Math.sin(g.a[0]),cy_=Math.cos(g.a[1]),sy_=Math.sin(g.a[1]);
+  const nx=-sz_*cy_+cz*sx_*sy_,ny=cz*cx_,nz=sz_*sy_+cz*sx_*cy_,diff=Math.abs(-.436*nx+.726*ny+.532*nz),base=cl(.3+.55*diff+g.t0*.3,0,1);
+  for(let j=0;j<9;j++){                          /* centre + 8-point egg outline, edges lifted */
+    const th=j*.7854,lx=j?g.s*Math.cos(th)*(1+.22*Math.cos(th)):0,lz=j?g.s*.7*Math.sin(th):0,ly=j?.14*g.s:0;
+    const x1=lx*cz-ly*sz_,y1=lx*sz_+ly*cz,y2=y1*cx_-lz*sx_,z2=y1*sx_+lz*cx_,px=g.p[0]+x1*cy_+z2*sy_,py=g.p[1]+y2,pz=g.p[2]-x1*sy_+z2*cy_,f=1/(1-pz*.1);
+    SX[j]=N/2+px*f*KK;SY[j]=N/2-py*f*KK;SZ[j]=pz;SH[j]=j?Math.min(1,base+.12):base*.85;SB[j]=j?g.bl:0}   /* torn, bloody rim */
+  for(let j=1;j<=8;j++)tri(0,j,j%8+1,SX,SY,SZ,SH,SB)}}
+/* ---- blood drops (screen space): sprays at impact, then slow drips that hang, swell and fall ---- */
+const DR=[];let lastDrip=0,hit=0;
+const drop=(x,y,vx,vy,t,h)=>DR.push({x,y,vx,vy,t,h:h||0});
+function pickW(){for(let r=0;r<12;r++)for(let a=0;a<16;a++){const x=Math.round(IX0+r*Math.cos(a*.39)),y=Math.round(IY0+r*Math.sin(a*.39));if(x<0||y<0||x>=N||y>=N)continue;const z=dep[y*N+x];
+  if(z>-1e8){const f=1/(1-z*.1);Wc=[(x+.5-N/2)/(f*KK),(N/2-y-.5)/(f*KK),z];Wm=inv(...Wc);Dm=inv(...D);IX=x;IY=y;hasW=1;return}}}
+const cv=document.getElementById("c"),cx=cv.getContext("2d");
+let Wd,Ht,S,C,ox,oy,dpr,FB,FS;
+function fit(){dpr=Math.min(devicePixelRatio||1,2);Wd=innerWidth;Ht=innerHeight;cv.width=Wd*dpr;cv.height=Ht*dpr;S=Math.min(Wd,Ht)*.94;C=S/N;ox=(Wd-S)/2;oy=(Ht-S)/2;cx.setTransform(dpr,0,0,dpr,0,0);FB=(C*1.25)+"px ui-monospace,Menlo,Consolas,monospace";FS=(C*.8)+"px ui-monospace,Menlo,Consolas,monospace";cx.textAlign="center";cx.textBaseline="middle"}
+fit();addEventListener("resize",fit);
+/* ---- ambient background: hex rain, drifting petals, specks, a slow reticle ring and HUD text ---- */
+const HEX='0123456789ABCDEF',RAIN=Array.from({length:22},(_,i)=>({x:(i+.5)/22,y:Math.random(),v:R(.03,.08),n:8+(Math.random()*8|0),s:R(0,99)})),PET=Array.from({length:28},()=>({x:Math.random(),y:Math.random(),v:R(.018,.042),ph:R(0,6),s:R(3,7),r:R(0,6),w:R(-1.2,1.2),a:R(.14,.34)}));
+function drawBG(t,a0){
+  const mx=ox+S/2,my=oy+S/2,gap=Math.max(13,C*1.5);
+  cx.font=FS;cx.fillStyle='#ff9fc4';
+  for(let i=0;i<RAIN.length;i++){const r=RAIN[i],hy=((r.y+t*r.v)%1)*(Ht+gap*r.n)-gap*r.n*.5;for(let j=0;j<r.n;j++){cx.globalAlpha=.16*(1-j/r.n)*a0;cx.fillText(HEX[(Math.floor(t*2+r.s+j*3)%16+16)%16],r.x*Wd,hy-j*gap)}}
+  cx.fillStyle='#ffc4dc';
+  for(const p of BG){cx.globalAlpha=p.a*(.55+.45*Math.sin(t*1.7+p.ph))*a0;cx.fillText(p.c,((p.x+Math.sin(t*.4+p.ph)*.01)%1)*Wd,(((p.y-t*p.v)%1+1)%1)*Ht)}
+  cx.fillStyle='#ff7fae';
+  for(const p of PET){cx.save();cx.translate(((p.x+Math.sin(t*.5+p.ph)*.04)%1+1)%1*Wd,((p.y+t*p.v)%1)*Ht);cx.rotate(Math.sin(t*.6+p.ph)*.4);cx.globalAlpha=p.a*a0;cx.font=(p.s*3)+'px ui-monospace,Menlo,Consolas,monospace';cx.fillText(String(Math.floor(t*.8+p.ph*5)%10),0,0);cx.restore()}
+  const ra=.14+.5*(Q>=0?Math.exp(-Q*2.5):0),rr=S*.47;cx.fillStyle=Q>=0?'#ff8a96':'#ffc4dc';
+  for(let i=0;i<120;i++){const a=i/120*6.283+t*.04;cx.globalAlpha=ra*a0*(i%10?.7:1.4);cx.fillText(i%10?'·':'+',mx+Math.cos(a)*rr,my+Math.sin(a)*rr)}
+  
+  
+  
+  
+}
+const BG=Array.from({length:90},()=>({x:Math.random(),y:Math.random(),v:R(.004,.016),ph:R(0,6),a:R(.06,.22),c:Math.random()<.5?"\u00b7":SYM[Math.random()*SYM.length|0]}));
+const mk=()=>Array.from({length:2+(Math.random()*3|0)},()=>({y:Math.random()*N|0,h:1+(Math.random()*9|0),dx:(Math.random()-.5)*10}));
+let gl=0,bands=[],next=1.5,prev=0,pt=0;
+addEventListener("pointerdown",()=>{next=-1});
+const QX=new Float32Array(M),QY=new Float32Array(M),QA=new Float32Array(M),QS=[],QC=[];
+const t0=performance.now(),tau=t=>t<tI?t:tI+(1-Math.exp(-2.4*(t-tI)))/2.4;      /* the rose keeps turning until the shot, then slowly settles */
+function frame(now){
+  requestAnimationFrame(frame);
+  const rt=now/1000,t=RM?5:((now-t0)/1000)%LOOP,dt=Math.min(.05,(now-prev)/1000)||.016;prev=now;if(t<pt){hasW=0;hit=0;FR.length=0;DR.length=0;lastDrip=0}pt=t;
+  if(!RM&&rt>=next){gl=rt+.12+Math.random()*.25;bands=mk();next=rt+1.4+Math.random()*2.6}
+  const G=rt<gl;cv.className=G?"g":"";
+  const tt=t;let b,sc;
+  if(tt<.9){b=0;sc=.03+.04*tt}
+  else if(tt<2){const k=sm(.9,2,tt);sc=lerp(.06,.9,k);b=.05*k}
+  else if(tt<4.2){const k=sm(2,4.2,tt);sc=lerp(.9,1,k);b=lerp(.05,.9,k)}
+  else{const k=Math.min(1,(tt-4.2)/3);sc=1+.04*k;b=.9+.1*k}
+  sc*=1+.02*Math.sin(tt*2);Q=-1;
+  raster(b,sc,lerp(.15,.85,sm(1.6,4.2,tt))+.05*Math.sin(tt*1.3),tt*.5+.2*Math.sin(tt*.8)+kf(Q)*.6);
+  const a0=sm(0,.5,(now-t0)/1000),sk=Q>=0?Math.exp(-Q*8):0;
+  const half=S/2,mx=ox+half,my=oy+half;
+  cx.clearRect(0,0,Wd,Ht);cx.font=FS;cx.fillStyle="#ffc4dc";
+  drawBG(RM?5:(now-t0)/1000,a0);
+  cx.font=FB;
+  let nq=0;
+  for(let k=0;k<M;k++){
+    const id=GY[k]*N+GX[k];
+    if(dep[id]<-1e8)continue;
+    
+    const h=H1[k],bv=bf[id];
+    let s=Math.min(1,buf[id]*1.15+.05+(h-.5)*.12),bl=bv>.5?1:0;
+    if(bl){s=.42+.5*s;if(bv<.8)s*=.82;if(h>.93)s=1}      /* wet blood: darker rim, a few glossy glints */
+    let x=U[k],y=V[k],al=a0,gold=0,small=0;
+    if(t>=tD){                                   /* rose -> dust in place -> line 1 -> line 2 */
+      const p=cl((t-tD)/1.9*1.5-h*.5,0,1),c=sm(tD+1.3,tD+2.9,t),h2=(h*91.7)%1,h3=(h*47.3)%1;
+      x+=p*p*(.5+h*1.1)+p*(h2-.5)*.15;y+=p*(h3-.5)*.5-p*.12+Math.sin(t*3+h*20)*.012*p;if(c>0){const sp=lerp(.22,.045,c);x=lerp(x,lerp(.35,0,c)+(h2-.5)*sp*2,c);y=lerp(y,lerp(.1,0,c)+(h3-.5)*sp*2,c);al*=h<.14?1-.3*c:1-c}
+      gold=Math.min(1,p*.6+c*.6+(h>.8?p*.4:0))*(1-sm(.75,1,c));
+      al*=1-.75*p;s=Math.max(lerp(s,.8,p*.4),c*.9);if(c>.4)bl=0;
+    }
+    if(al<.03)continue;
+    let px=mx+x*half+(Math.random()-.5)*C*3*sk,py=my+y*half+(Math.random()-.5)*C*3*sk;
+    if(G)for(const bd of bands)if(GY[k]>=bd.y&&GY[k]<bd.y+bd.h)px+=bd.dx*C;
+    let ch=TXT[(GX[k]+GY[k]*5)%13];
+    if(Math.random()<(G?.15:.01))ch=SYM[Math.random()*SYM.length|0];
+    const st=RAMPS[bl?NB:Math.round(gold*(NB-1))][Math.round(cl(s,0,1)*(NS-1))];
+    if(small){QX[nq]=px;QY[nq]=py;QA[nq]=al;QS[nq]=st;QC[nq++]=ch}
+    else{cx.fillStyle=st;cx.globalAlpha=al;cx.fillText(ch,px,py)}
+  }
+  cx.font=FS;
+  for(let i=0;i<nq;i++){cx.fillStyle=QS[i];cx.globalAlpha=QA[i];cx.fillText(QC[i],QX[i],QY[i])}
+  cx.font=FB;
+  cx.globalAlpha=1;
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
